@@ -1,0 +1,1089 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#020617" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<title>SolarHub – Tablet-Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #020617; --panel: rgba(11,18,32,.82); --line: #1e293b; --line2: #334155;
+    --txt: #e8eef7; --muted: #94a3b8; --dim: #64748b;
+    --pv: #fbbf24; --grid: #38bdf8; --house: #a78bfa; --batt: #34d399;
+    --warn: #fb923c; --err: #f87171;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  html, body { height: 100%; }
+  body {
+    background:
+      radial-gradient(1100px 560px at 18% -12%, #0b1f3a 0%, transparent 62%),
+      radial-gradient(900px 520px at 102% -4%, #1a1035 0%, transparent 58%),
+      var(--bg);
+    color: var(--txt); overflow: hidden; user-select: none;
+    -webkit-user-select: none; touch-action: manipulation;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  .app {
+    height: 100vh; height: 100dvh; display: grid;
+    grid-template-rows: 58px 104px minmax(0, 1fr) 218px;
+    gap: 10px; padding: 12px 14px 12px;
+  }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 16px; padding: 12px 14px; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  .card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .card-h h2 { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+  .card-h .hint { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hdr { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 12px; flex: 0 0 auto;
+    background: rgba(52,211,153,.14); border: 1px solid rgba(52,211,153,.25);
+    display: grid; place-items: center; font-size: 20px;
+  }
+  .title { font-size: 18px; font-weight: 700; letter-spacing: -.01em; line-height: 1.15; }
+  .date { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+  .chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+    border: 1px solid var(--line); border-radius: 999px; font-size: 11px; color: var(--muted);
+    white-space: nowrap; max-width: 150px;
+  }
+  .chip b { font-weight: 600; color: var(--txt); font-size: 11px; }
+  .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: 0 0 auto; }
+  .chip.ok .dot { background: var(--batt); box-shadow: 0 0 8px rgba(52,211,153,.7); }
+  .chip.stale .dot { background: var(--warn); }
+  .chip.off .dot { background: var(--err); }
+
+  .hdr-right { display: flex; align-items: center; gap: 10px; }
+  .clock { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line2);
+    display: grid; place-items: center; font-size: 16px; color: var(--muted);
+  }
+  .icon-btn:active { background: rgba(148,163,184,.14); }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .kpi { gap: 2px; justify-content: center; }
+  .kpi-t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .kpi-v { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .kpi-s { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi-bar { height: 5px; border-radius: 999px; background: #1b2537; overflow: hidden; margin-top: 6px; }
+  .kpi-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--batt); transition: width .5s ease; }
+  .c-pv { color: var(--pv); } .c-grid { color: var(--grid); } .c-house { color: var(--house); } .c-batt { color: var(--batt); }
+  .mid { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: 10px; min-height: 0; }
+  .side { display: grid; grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr); gap: 10px; min-height: 0; }
+
+  .flow { flex: 1; display: grid; align-content: center; gap: 6px; min-height: 0; }
+  .frow { display: grid; grid-template-columns: minmax(0,1fr) 62px minmax(0,1.25fr) 62px minmax(0,1fr); align-items: center; gap: 0; }
+  .node {
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    background: rgba(15,23,42,.78); border: 1px solid var(--line); border-radius: 14px;
+    padding: 8px 6px; min-width: 0;
+  }
+  .node .n-t { font-size: 10.5px; color: var(--muted); letter-spacing: .02em; text-transform: uppercase; }
+  .node .n-v { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .node .n-s { font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .node .n-i { font-size: 15px; line-height: 1; }
+
+  .link { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; }
+  .link .lw { font-size: 9.5px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .link .trk { position: relative; width: 100%; height: 2px; }
+  .link.h .trk { background-image: repeating-linear-gradient(90deg, var(--line2) 0 6px, transparent 6px 12px); }
+  .link.v .trk {
+    width: 2px; height: 26px; justify-self: center;
+    background-image: repeating-linear-gradient(180deg, var(--line2) 0 6px, transparent 6px 12px);
+  }
+  .link .trk::after {
+    content: ""; position: absolute; right: -1px; top: 50%; transform: translateY(-50%);
+    border-left: 6px solid var(--line2); border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+  }
+  .link.v .trk::after {
+    right: auto; left: 50%; top: auto; bottom: -1px; transform: translateX(-50%);
+    border-left: 4px solid transparent; border-right: 4px solid transparent;
+    border-top: 6px solid var(--line2); border-bottom: 0;
+  }
+  .link.on .trk { animation: slide .8s linear infinite; }
+  .link.on.h .trk { background-image: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 12px); }
+  .link.on.v .trk { background-image: repeating-linear-gradient(180deg, currentColor 0 6px, transparent 6px 12px); }
+  .link.on .trk::after { border-left-color: currentColor; border-top-color: currentColor; }
+  .link.on.v .trk::after { border-top-color: currentColor; border-left-color: transparent; border-right-color: transparent; }
+  .link.on .lw { color: var(--txt); }
+  .link.rev .trk::after {
+    right: auto; left: -1px; border-left: 0;
+    border-right: 6px solid var(--line2); border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+  }
+  .link.on.rev .trk::after { border-right-color: currentColor; }
+  .link.rev.v .trk::after {
+    left: 50%; right: auto; top: -1px; bottom: auto; border-right: 0;
+    border-left: 4px solid transparent; border-right: 4px solid transparent;
+    border-bottom: 6px solid currentColor; border-top: 0;
+  }
+  @keyframes slide { to { background-position: 12px 0; } }
+  .link.v.on .trk { animation-name: slidev; }
+  @keyframes slidev { to { background-position: 0 12px; } }
+  .soc { display: flex; align-items: baseline; gap: 8px; }
+  .soc b { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .soc span { font-size: 12px; color: var(--muted); }
+  .bar { height: 14px; border-radius: 999px; background: #1b2537; overflow: hidden; margin: 8px 0 6px; }
+  .bar > i { display: block; height: 100%; border-radius: 999px; background: var(--batt); transition: width .6s ease, background-color .4s; }
+  .bar > i.dis { background: var(--pv); }
+  .soc-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+  .soc-meta b { color: var(--txt); font-weight: 600; }
+  .rings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; justify-items: center; flex: 1; }
+  .ring { display: grid; justify-items: center; gap: 5px; }
+  .donut {
+    width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center;
+    background: conic-gradient(var(--c) calc(var(--v) * 1%), #1b2537 0);
+    transition: background .5s ease;
+  }
+  .donut > div {
+    width: 58px; height: 58px; border-radius: 50%; background: #070d19;
+    display: grid; place-items: center; align-content: center; text-align: center;
+  }
+  .donut b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ring .lbl { font-size: 10.5px; color: var(--muted); }
+  .bot { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 10px; min-height: 0; }
+  .chart { flex: 1; min-height: 0; }
+  .chart svg { width: 100%; height: 100%; display: block; }
+  .legend { display: flex; gap: 14px; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+
+  .phs { display: grid; gap: 7px; flex: 1; align-content: center; }
+  .ph { display: grid; grid-template-columns: 20px minmax(0, 1fr) 74px; align-items: center; gap: 8px; }
+  .ph-l { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .ph-bar { position: relative; height: 9px; border-radius: 5px; background: #1b2537; overflow: hidden; }
+  .ph-bar::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line2); }
+  .ph-bar > i { position: absolute; top: 0; bottom: 0; border-radius: 4px; transition: width .5s ease, left .5s ease; }
+  .ph-bar > i.imp { left: 50%; background: var(--warn); }
+  .ph-bar > i.exp { right: 50%; background: var(--batt); }
+  .ph-v { text-align: right; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ph-sub { grid-column: 2 / 4; font-size: 9.5px; color: var(--dim); margin-top: -5px; }
+  .phs-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+  .phs-foot b { color: var(--txt); font-weight: 600; }
+  .dim {
+    position: fixed; inset: 0; background: rgba(2,6,23,.94); display: grid; place-items: center;
+    opacity: 0; pointer-events: none; transition: opacity .6s ease; z-index: 40;
+  }
+  .dim.on { opacity: 1; pointer-events: auto; }
+  .dim-clock { font-size: 76px; font-weight: 300; font-variant-numeric: tabular-nums; color: #475569; }
+  .dim-hint { position: absolute; bottom: 26px; font-size: 12px; color: #334155; }
+
+  dialog {
+    background: #060c18; color: var(--txt); border: 1px solid var(--line);
+    border-radius: 18px; padding: 20px; width: min(460px, 94vw);
+  }
+  dialog::backdrop { background: rgba(2,6,23,.8); }
+  dialog h2 { font-size: 16px; margin-bottom: 14px; font-weight: 600; }
+  .fld { margin-bottom: 13px; }
+  .fld label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .fld input[type=url], .fld select {
+    width: 100%; background: #0b1526; border: 1px solid var(--line2); color: var(--txt);
+    border-radius: 10px; padding: 11px 12px; font: inherit; font-size: 14px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: rgba(15,23,42,.7); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; margin-bottom: 13px; }
+  .row .rt { font-size: 13px; }
+  .row .rh { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .sw { position: relative; width: 48px; height: 28px; flex: 0 0 auto; }
+  .sw input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
+  .sw i { position: absolute; inset: 0; background: var(--line2); border-radius: 999px; transition: .22s; pointer-events: none; }
+  .sw i::after { content: ""; position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #e2e8f0; top: 3px; left: 3px; transition: .22s; }
+  .sw input:checked + i { background: var(--batt); }
+  .sw input:checked + i::after { transform: translateX(20px); }
+  .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .btn { padding: 11px 16px; border-radius: 11px; border: 1px solid var(--line2); font-size: 14px; }
+  .btn.pri { background: #0f9d6f; border-color: #0f9d6f; color: #fff; font-weight: 600; }
+  .btn:active { opacity: .8; }
+  .msg { font-size: 11.5px; margin-top: 8px; color: var(--dim); min-height: 15px; }
+  .msg.err { color: var(--err); } .msg.ok { color: var(--batt); }
+
+  @media (max-width: 1024px) {
+    .app { grid-template-rows: 54px 92px minmax(0,1fr) 190px; }
+    .kpi-v { font-size: 25px; } .soc b { font-size: 28px; }
+    .frow { grid-template-columns: minmax(0,1fr) 44px minmax(0,1.2fr) 44px minmax(0,1fr); }
+  }
+  @media (max-width: 760px) {
+    body { overflow: auto; }
+    .app { height: auto; min-height: 100dvh; grid-template-rows: none; }
+    .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .mid, .bot { grid-template-columns: minmax(0,1fr); }
+    .side { grid-template-rows: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="hdr">
+    <div class="brand">
+      <div class="logo">☀️</div>
+      <div>
+        <div class="title">SolarHub</div>
+        <div class="date" id="date">–</div>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="hdr-right">
+      <div class="clock" id="clock">--:--</div>
+      <button class="icon-btn" id="btnFull" aria-label="Vollbild">⛶</button>
+      <button class="icon-btn" id="btnCfg" aria-label="Einstellungen">⚙</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <article class="card kpi">
+      <div class="kpi-t"><span class="c-pv">☀️</span><span>PV-Leistung</span></div>
+      <div class="kpi-v c-pv" id="kPv">–</div>
+      <div class="kpi-s" id="kPvSub" style="color:var(--muted)">–</div>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-t"><span class="c-grid">⇅</span><span id="kGridTitle">Netz</span></div>
+      <div class="kpi-v" id="kGrid">–</div>
+      <div class="kpi-s" id="kGridSub" style="color:var(--muted)">–</div>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-t"><span class="c-batt">🔋</span><span>Speicher</span></div>
+      <div class="kpi-v c-batt" id="kSoc">–</div>
+      <div class="kpi-s" id="kSocSub" style="color:var(--muted)">–</div>
+      <div class="kpi-bar"><i id="kSocBar" style="width:0%"></i></div>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-t"><span class="c-house">🏠</span><span>Hausverbrauch</span></div>
+      <div class="kpi-v c-house" id="kHouse">–</div>
+      <div class="kpi-s" id="kHouseSub" style="color:var(--muted)">–</div>
+    </article>
+  </section>
+
+  <section class="mid">
+    <article class="card">
+      <div class="card-h"><h2>Energiefluss</h2><span class="hint" id="flowHint"></span></div>
+      <div class="flow">
+        <div class="frow">
+          <div></div><div></div>
+          <div class="node" id="nPv">
+            <span class="n-i c-pv">☀️</span>
+            <span class="n-t">PV GoodWe</span>
+            <span class="n-v c-pv" id="vPv">–</span>
+            <span class="n-s" id="sPv">–</span>
+          </div>
+          <div></div><div></div>
+        </div>
+        <div class="frow" id="rowLinkPv">
+          <div></div><div></div>
+          <div class="link v" id="lnkPv" style="color:var(--pv)"><div class="trk"></div><span class="lw">–</span></div>
+          <div></div><div></div>
+        </div>
+        <div class="frow">
+          <div class="node">
+            <span class="n-i c-grid">⚡</span>
+            <span class="n-t">Netz</span>
+            <span class="n-v" id="vGrid">–</span>
+            <span class="n-s" id="sGrid">–</span>
+          </div>
+          <div class="link h" id="lnkGrid" style="color:var(--grid)"><span class="lw">–</span><div class="trk"></div></div>
+          <div class="node" id="nHouse">
+            <span class="n-i c-house">🏠</span>
+            <span class="n-t">Haus</span>
+            <span class="n-v c-house" id="vHouse">–</span>
+            <span class="n-s" id="sHouse">–</span>
+          </div>
+          <div class="link h" id="lnkBat" style="color:var(--batt)"><span class="lw">–</span><div class="trk"></div></div>
+          <div class="node">
+            <span class="n-i c-batt">🔋</span>
+            <span class="n-t">Speicher</span>
+            <span class="n-v c-batt" id="vBat">–</span>
+            <span class="n-s" id="sBat">–</span>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <div class="side">
+      <article class="card">
+        <div class="card-h"><h2 id="batTitle">Anker Solix</h2><span class="hint" id="batMode">–</span></div>
+        <div class="soc"><b id="socBig">–</b><span id="socKwh">–</span></div>
+        <div class="bar"><i id="socBar" style="width:0%"></i></div>
+        <div class="soc-meta"><span id="socPower">–</span><span id="socPv">–</span></div>
+      </article>
+      <article class="card">
+        <div class="card-h"><h2>Bilanz heute</h2></div>
+        <div class="rings">
+          <div class="ring">
+            <div class="donut" id="ringAuto" style="--c:var(--batt);--v:0"><div><b id="autoV">–</b></div></div>
+            <span class="lbl">Autarkie</span>
+          </div>
+          <div class="ring">
+            <div class="donut" id="ringSelf" style="--c:var(--pv);--v:0"><div><b id="selfV">–</b></div></div>
+            <span class="lbl">Eigenverbrauch</span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="bot">
+    <article class="card">
+      <div class="card-h"><h2>Tagesverlauf</h2><span class="hint" id="chartHint"></span></div>
+      <div class="chart" id="chart"></div>
+      <div class="legend">
+        <span><i style="background:var(--pv)"></i>PV-Erzeugung</span>
+        <span><i style="background:var(--house)"></i>Hausverbrauch</span>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-h"><h2>Shelly 3EM · Phasen</h2><span class="hint" id="phHint">–</span></div>
+      <div class="phs" id="phs"></div>
+      <div class="phs-foot">
+        <span>Bezug heute <b id="phImport">–</b></span>
+        <span>Einspeisung <b id="phExport">–</b></span>
+      </div>
+    </article>
+  </section>
+</div>
+
+<div class="dim" id="dim">
+  <div class="dim-clock" id="dimClock">--:--</div>
+  <div class="dim-hint">Tippen zum Aufwecken</div>
+</div>
+
+<dialog id="cfgDlg">
+  <h2>Einstellungen</h2>
+  <div class="row">
+    <div><div class="rt">Demo-Modus</div><div class="rh">Simulierte Werte statt Bridge</div></div>
+    <label class="sw"><input type="checkbox" id="swDemo"><i></i></label>
+  </div>
+  <div class="fld">
+    <label for="inUrl">Bridge-URL</label>
+    <input type="url" id="inUrl" placeholder="http://192.168.1.50:8080/api/solar" />
+    <div class="msg" id="urlMsg"></div>
+  </div>
+  <div class="fld">
+    <label for="inPoll">Abfrageintervall</label>
+    <select id="inPoll">
+      <option value="2">alle 2 Sekunden</option>
+      <option value="5">alle 5 Sekunden</option>
+      <option value="10">alle 10 Sekunden</option>
+      <option value="30">alle 30 Sekunden</option>
+    </select>
+  </div>
+  <div class="row">
+    <div><div class="rt">Display dimmen</div><div class="rh">Nach 3 Minuten ohne Berührung</div></div>
+    <label class="sw"><input type="checkbox" id="swDim"><i></i></label>
+  </div>
+  <div class="acts">
+    <button class="btn" id="btnTest">Testen</button>
+    <button class="btn" id="btnCancel">Abbrechen</button>
+    <button class="btn pri" id="btnSave">Speichern</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+
+  var LS_PREFIX = "sh2_";
+  function lsGet(k, d) {
+    try { var v = localStorage.getItem(LS_PREFIX + k); return v === null ? d : v; } catch (e) { return d; }
+  }
+  function lsSet(k, v) { try { localStorage.setItem(LS_PREFIX + k, v); } catch (e) {} }
+
+  function defaultUrl() {
+    return location.protocol.indexOf("http") === 0 ? location.origin + "/api/solar" : "";
+  }
+
+  var state = {
+    cfg: {
+      demo: lsGet("demo", "1") !== "0",
+      url: lsGet("url", "") || defaultUrl(),
+      poll: parseInt(lsGet("poll", "5"), 10) || 5,
+      dim: lsGet("dim", "1") !== "0"
+    },
+    data: null,
+    hist: [],
+    fails: 0,
+    lastOk: 0,
+    lastFetch: 0,
+    busy: false,
+    dimmed: false,
+    lastTouch: Date.now()
+  };
+
+  function num(v) {
+    if (typeof v === "number") return isFinite(v) ? v : null;
+    if (typeof v === "string" && v.trim() !== "") {
+      var n = parseFloat(v.replace(",", "."));
+      return isFinite(n) ? n : null;
+    }
+    return null;
+  }
+  function pick(obj, paths) {
+    for (var i = 0; i < paths.length; i++) {
+      var cur = obj, parts = paths[i].split("."), ok = true;
+      for (var j = 0; j < parts.length; j++) {
+        if (cur === null || cur === undefined) { ok = false; break; }
+        cur = cur[parts[j]];
+      }
+      if (!ok) continue;
+      var n = num(cur);
+      if (n !== null) return n;
+    }
+    return null;
+  }
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function de(n, digits) { return Math.abs(n).toFixed(digits).replace(".", ","); }
+  function fmtW(w) {
+    if (w === null || w === undefined || !isFinite(w)) return "–";
+    var a = Math.abs(w);
+    if (a >= 1000) return de(a / 1000, 2) + " kW";
+    return Math.round(a) + " W";
+  }
+  function fmtSigned(w) {
+    if (w === null || !isFinite(w)) return "–";
+    if (Math.abs(w) < 40) return "0 W";
+    return (w > 0 ? "+" : "−") + fmtW(w);
+  }
+  function fmtKwh(k) {
+    if (k === null || k === undefined || !isFinite(k)) return "–";
+    return de(k, 1) + " kWh";
+  }
+  function pct(v) { return Math.round(clamp(v, 0, 100)) + " %"; }
+
+  var DEMO = {
+    pvPeak: 6400, ankerPeak: 1800, battWh: 5120, battMaxW: 1600,
+    socWh: null, dayPv: 0, dayImport: 0, dayExport: 0, lastMs: 0, totalPv: 5812.7
+  };
+
+  function hourOfDay(ms) {
+    var d = new Date(ms);
+    return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+  }
+  function sunFactor(ms) {
+    var h = hourOfDay(ms);
+    var sunrise = 6.1, sunset = 19.5;
+    if (h <= sunrise || h >= sunset) return 0;
+    var x = (h - sunrise) / (sunset - sunrise);
+    var base = Math.pow(Math.sin(Math.PI * x), 1.3);
+    var clouds = 0.88 + 0.08 * Math.sin(ms / 4900000) + 0.04 * Math.sin(ms / 620000);
+    return Math.max(0, base * clouds);
+  }
+  function houseAt(ms) {
+    var h = hourOfDay(ms);
+    var base = 300 + 90 * Math.sin(h / 24 * Math.PI * 2 + 1.1);
+    base += 620 * Math.exp(-Math.pow((h - 7.4) / 0.85, 2));
+    base += 240 * Math.exp(-Math.pow((h - 12.6) / 1.0, 2));
+    base += 880 * Math.exp(-Math.pow((h - 19.4) / 1.7, 2));
+    base += 110 * Math.abs(Math.sin(ms / 37000));
+    return Math.max(70, base);
+  }
+
+  function demoReset(ms) {
+    if (DEMO.lastMs === 0) { DEMO.socWh = DEMO.battWh * 0.18; DEMO.dayPv = 0; DEMO.dayImport = 0; DEMO.dayExport = 0; }
+    if (DEMO.socWh === null) DEMO.socWh = DEMO.battWh * 0.18;
+  }
+  function demoPrefill(ms) {
+    DEMO.lastMs = 0;
+    demoReset(ms);
+    var start = new Date(ms);
+    start.setHours(0, 0, 0, 0);
+    var t = start.getTime();
+    DEMO.socWh = DEMO.battWh * 0.18;
+    DEMO.dayPv = 0; DEMO.dayImport = 0; DEMO.dayExport = 0;
+    while (t + 300000 <= ms) {
+      step(300, t);
+      t += 300000;
+    }
+    DEMO.lastMs = t;
+  }
+  function step(dtSec, ms) {
+    var sf = sunFactor(ms);
+    var pvG = DEMO.pvPeak * sf * (1 + 0.02 * Math.sin(ms / 9000));
+    var pvA = DEMO.ankerPeak * sf * (1 + 0.02 * Math.sin(ms / 11000));
+    var pv = pvG + pvA;
+    var house = houseAt(ms);
+    var surplus = pv - house;
+    var battW = 0;
+    if (surplus > 40 && DEMO.socWh < DEMO.battWh - 2) {
+      battW = Math.min(surplus, DEMO.battMaxW, (DEMO.battWh - DEMO.socWh) * 3600 / dtSec);
+    } else if (surplus < -40 && DEMO.socWh > 2) {
+      battW = -Math.min(-surplus, DEMO.battMaxW, DEMO.socWh * 3600 / dtSec);
+    }
+    DEMO.socWh = clamp(DEMO.socWh + battW * dtSec / 3600, 0, DEMO.battWh);
+    var grid = house + battW - pv;
+    DEMO.dayPv += Math.max(0, pv) * dtSec / 3600000;
+    if (grid > 0) DEMO.dayImport += grid * dtSec / 3600000;
+    else DEMO.dayExport += -grid * dtSec / 3600000;
+    return { pv: pv, pvG: pvG, pvA: pvA, house: house, battW: battW, grid: grid, soc: DEMO.socWh / DEMO.battWh * 100 };
+  }
+
+  function demoSnapshot(ms) {
+    if (DEMO.lastMs === 0) demoPrefill(ms);
+    var dt = clamp((ms - DEMO.lastMs) / 1000, 1, 900);
+    var s = step(dt, ms);
+    DEMO.lastMs = ms;
+
+    var weights = [0.43, 0.33, 0.24];
+    var wobble = [Math.sin(ms / 23000), Math.sin(ms / 31000 + 1.7), Math.sin(ms / 19000 + 3.1)];
+    var phases = [], used = 0;
+    for (var i = 0; i < 3; i++) {
+      var share = i === 2 ? s.grid - used : s.grid * weights[i] + wobble[i] * 90;
+      used += share;
+      var v = 231 + wobble[i] * 3.2;
+      phases.push({ label: "L" + (i + 1), power: Math.round(share), voltage: Math.round(v * 10) / 10, current: Math.round(Math.abs(share / v) * 100) / 100 });
+    }
+    return {
+      ts: Math.floor(ms / 1000), demo: true,
+      goodwe: { pv: Math.round(s.pvG), day: Math.round(DEMO.dayPv * 10) / 10, total: DEMO.totalPv },
+      anker: { soc: Math.round(s.soc), power: Math.round(s.battW), capacityWh: DEMO.battWh, pv: Math.round(s.pvA) },
+      grid: {
+        total: Math.round(s.grid), phases: phases,
+        energyImport: Math.round(DEMO.dayImport * 10) / 10,
+        energyExport: Math.round(DEMO.dayExport * 10) / 10
+      },
+      house: Math.round(s.house)
+    };
+  }
+
+  function normalize(raw) {
+    if (!raw.goodwe && !raw.anker && !raw.solix && !raw.grid && !raw.shelly) {
+      raw = {
+        ts: raw.ts, demo: raw.demo, sources: raw.sources,
+        goodwe: { pv: raw.pvPower, day: raw.dayYield, total: raw.totalYield },
+        anker: { soc: raw.batterySoC, power: raw.batteryPower, capacityWh: raw.batteryCapacity },
+        grid: { total: typeof raw.gridPower === "number" ? -raw.gridPower : raw.gridPower },
+        house: raw.houseLoad
+      };
+    }
+    var g = raw.goodwe || {};
+    var a = raw.anker || raw.solix || {};
+    var gr = raw.grid || raw.shelly || {};
+
+    var pvGoodwe = pick(g, ["pv", "pvPower", "pac", "power"]) || 0;
+    var pvAnker = pick(a, ["pv", "pvPower", "solar", "solarPower", "solixPv"]) || 0;
+    var pv = pvGoodwe + pvAnker;
+
+    var soc = pick(a, ["soc", "batterySoC", "battery_soc", "socPercent"]);
+    var battW = pick(a, ["power", "batteryPower", "battPower", "chargePower"]) || 0;
+    var capWh = pick(a, ["capacityWh", "capacity", "batteryCapacity"]) || 5120;
+    if (soc === null && pick(g, ["batterySoc"]) !== null) {
+      soc = pick(g, ["batterySoc"]);
+      battW = pick(g, ["batteryPower"]) || 0;
+      capWh = pick(g, ["batteryCapacity"]) || capWh;
+    }
+
+    var gridTotal = pick(gr, ["total", "totalPower", "gridPower", "total_act_power", "totalPowerW"]) || 0;
+    var rawPhases = gr.phases || gr.emeters || [];
+    var phases = [];
+    for (var i = 0; i < rawPhases.length && i < 3; i++) {
+      var p = rawPhases[i] || {};
+      phases.push({
+        label: p.label || ("L" + (i + 1)),
+        power: pick(p, ["power", "act_power", "p", "activePower"]) || 0,
+        voltage: pick(p, ["voltage", "v"]),
+        current: pick(p, ["current", "a"])
+      });
+    }
+
+    var house = pick(raw, ["house", "houseLoad", "consumption"]);
+    if (house === null) house = Math.max(0, pv - battW + gridTotal);
+
+    var dayImport = pick(gr, ["energyImport", "dayImport", "importDay", "total_act_energy"]);
+    var dayExport = pick(gr, ["energyExport", "dayExport", "exportDay", "total_act_ret_energy"]);
+    var dayPv = pick(g, ["day", "dayYield", "e_day", "today"]);
+
+    var autarky = house > 0 ? clamp(100 * (1 - Math.max(gridTotal, 0) / house), 0, 100) : 100;
+    var selfUse = pv > 0 ? clamp(100 * (1 - Math.max(-gridTotal, 0) / pv), 0, 100) : 0;
+
+    return {
+      ts: num(raw.ts) || Math.floor(Date.now() / 1000),
+      demo: !!raw.demo,
+      pv: pv, pvGoodwe: pvGoodwe, pvAnker: pvAnker,
+      house: house, grid: gridTotal, import: Math.max(gridTotal, 0), export: Math.max(-gridTotal, 0),
+      soc: soc === null ? null : clamp(soc, 0, 100), battW: battW, capWh: capWh,
+      phases: phases, dayImport: dayImport, dayExport: dayExport, dayPv: dayPv,
+      totalPv: pick(g, ["total", "totalYield", "e_total"]),
+      ankerMode: battW > 60 ? "Lädt" : (battW < -60 ? "Entlädt" : "Ruht"),
+      autarky: autarky, selfUse: selfUse,
+      sources: raw.sources || null
+    };
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function setText(id, txt) {
+    var el = $(id);
+    if (el && el.textContent !== txt) el.textContent = txt;
+  }
+
+  function renderTop(v) {
+    var exporting = v.grid < -40;
+    var importing = v.grid > 40;
+
+    setText("kPv", fmtW(v.pv));
+    var pvParts = [];
+    if (v.pvAnker > 0) pvParts.push("Anker " + fmtW(v.pvAnker));
+    if (v.dayPv !== null) pvParts.push("heute " + fmtKwh(v.dayPv));
+    setText("kPvSub", pvParts.length ? pvParts.join(" · ") : "keine Erzeugung");
+
+    setText("kGridTitle", exporting ? "Einspeisung" : (importing ? "Netzbezug" : "Netz"));
+    setText("kGrid", fmtW(Math.abs(v.grid)));
+    var gridEl = $("kGrid");
+    if (gridEl) {
+      gridEl.className = "kpi-v " + (exporting ? "c-batt" : (importing ? "c-grid" : ""));
+    }
+    var gsub = [];
+    if (v.dayImport !== null) gsub.push("Bezug " + fmtKwh(v.dayImport));
+    if (v.dayExport !== null) gsub.push("Einspeisung " + fmtKwh(v.dayExport));
+    setText("kGridSub", gsub.length ? gsub.join(" · ") : (exporting ? "Überschuss" : (importing ? "aus dem Netz" : "ausgeglichen")));
+
+    setText("kSoc", v.soc === null ? "–" : Math.round(v.soc) + " %");
+    setText("kSocSub", v.battW > 60 ? "lädt " + fmtW(v.battW) : (v.battW < -60 ? "entlädt " + fmtW(-v.battW) : "ruht"));
+    var kb = $("kSocBar");
+    if (kb) kb.style.width = clamp(v.soc || 0, 0, 100) + "%";
+
+    setText("kHouse", fmtW(v.house));
+    setText("kHouseSub", "Autarkie " + pct(v.autarky));
+  }
+
+  function setLink(id, active, reverse, label) {
+    var el = $(id);
+    if (!el) return;
+    var cls = "link " + (id === "lnkPv" ? "v" : "h");
+    if (active) cls += " on";
+    if (reverse) cls += " rev";
+    if (el.className !== cls) el.className = cls;
+    var lw = el.querySelector(".lw");
+    if (lw && lw.textContent !== label) lw.textContent = label;
+  }
+
+  function renderFlow(v) {
+    setText("vPv", fmtW(v.pv));
+    setText("sPv", v.pvAnker > 0 ? "GoodWe + Anker" : "Dachanlage");
+    setLink("lnkPv", v.pv > 60, false, v.pv > 60 ? fmtW(v.pv) : "–");
+
+    var exporting = v.grid < -40;
+    setText("vGrid", fmtW(Math.abs(v.grid)));
+    var gn = $("vGrid");
+    if (gn) gn.className = "n-v " + (exporting ? "c-batt" : (v.grid > 40 ? "c-grid" : ""));
+    setText("sGrid", exporting ? "Einspeisung" : (v.grid > 40 ? "Bezug" : "ausgeglichen"));
+    setLink("lnkGrid", Math.abs(v.grid) > 40, exporting, Math.abs(v.grid) > 40 ? fmtW(v.grid) : "–");
+
+    setText("vHouse", fmtW(v.house));
+    setText("sHouse", "Verbrauch");
+
+    setText("vBat", v.soc === null ? "–" : Math.round(v.soc) + " %");
+    setText("sBat", v.battW > 60 ? "lädt" : (v.battW < -60 ? "entlädt" : "ruht"));
+    var bActive = Math.abs(v.battW) > 60;
+    setLink("lnkBat", bActive, v.battW < 0, bActive ? fmtW(v.battW) : "–");
+
+    setText("flowHint", v.grid > 60 ? "Netz deckt Verbrauch" : (v.grid < -60 ? "Überschuss ins Netz" : "bilanzneutral"));
+  }
+
+  function renderBattery(v) {
+    setText("socBig", v.soc === null ? "–" : Math.round(v.soc) + " %");
+    var kwh = v.soc === null ? null : v.soc / 100 * v.capWh / 1000;
+    setText("socKwh", kwh === null ? "keine Daten" : "von " + de(v.capWh / 1000, 1) + " kWh · " + de(kwh, 1) + " kWh");
+    var bar = $("socBar");
+    if (bar) {
+      bar.style.width = clamp(v.soc || 0, 0, 100) + "%";
+      bar.className = v.battW < -60 ? "dis" : "";
+    }
+    setText("socPower", v.battW > 60 ? "Lädt " + fmtW(v.battW) : (v.battW < -60 ? "Entlädt " + fmtW(-v.battW) : "Speicher ruht"));
+    setText("socPv", v.pvAnker > 0 ? "PV " + fmtW(v.pvAnker) : "");
+    setText("batMode", v.ankerMode);
+
+    setText("autoV", pct(v.autarky));
+    setText("selfV", pct(v.selfUse));
+    var ra = $("ringAuto"), rs = $("ringSelf");
+    if (ra) ra.style.setProperty("--v", clamp(v.autarky, 0, 100).toFixed(1));
+    if (rs) rs.style.setProperty("--v", clamp(v.selfUse, 0, 100).toFixed(1));
+  }
+
+  function renderPhases(v) {
+    var host = $("phs");
+    if (!host) return;
+    var phases = v.phases.length ? v.phases : [
+      { label: "L1", power: 0 }, { label: "L2", power: 0 }, { label: "L3", power: 0 }
+    ];
+    var maxAbs = 1000;
+    for (var i = 0; i < phases.length; i++) maxAbs = Math.max(maxAbs, Math.abs(phases[i].power));
+    var scale = Math.ceil(maxAbs / 1000) * 1000;
+
+    var html = "";
+    for (var k = 0; k < phases.length; k++) {
+      var p = phases[k];
+      var frac = clamp(Math.abs(p.power) / scale, 0, 1) * 50;
+      var cls = p.power >= 0 ? "imp" : "exp";
+      var sub = [];
+      if (p.voltage !== null && p.voltage !== undefined) sub.push(de(p.voltage, 0) + " V");
+      if (p.current !== null && p.current !== undefined) sub.push(de(p.current, 1) + " A");
+      html += '<div class="ph"><span class="ph-l">' + p.label + '</span>' +
+        '<div class="ph-bar"><i class="' + cls + '" style="width:' + frac.toFixed(1) + '%"></i></div>' +
+        '<span class="ph-v" style="color:' + (p.power >= 0 ? "var(--warn)" : "var(--batt)") + '">' +
+        fmtSigned(p.power) + '</span>' +
+        '<span class="ph-sub">' + sub.join(" · ") + '</span></div>';
+    }
+    if (host.innerHTML !== html) host.innerHTML = html;
+
+    setText("phImport", v.dayImport === null ? "–" : fmtKwh(v.dayImport));
+    setText("phExport", v.dayExport === null ? "–" : fmtKwh(v.dayExport));
+    setText("phHint", "Saldo " + fmtSigned(v.grid));
+  }
+
+  function curvePoints() {
+    var pts = [];
+    if (state.cfg.demo) {
+      var start = new Date();
+      start.setHours(0, 0, 0, 0);
+      var now = Date.now();
+      for (var t = start.getTime(); t <= now; t += 15 * 60000) {
+        var sf = sunFactor(t);
+        pts.push({ t: t, pv: (DEMO.pvPeak + DEMO.ankerPeak) * sf, house: houseAt(t) });
+      }
+      return pts;
+    }
+    return state.hist.slice();
+  }
+
+  function renderChart(v) {
+    var host = $("chart");
+    if (!host) return;
+    var pts = curvePoints();
+    setText("chartHint", state.cfg.demo ? "Simulation" : (pts.length > 1 ? pts.length + " Messpunkte" : "sammelt Daten"));
+
+    var W = 620, H = 190, padL = 34, padR = 8, padT = 8, padB = 18;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+
+    var maxV = 1000;
+    for (var i = 0; i < pts.length; i++) maxV = Math.max(maxV, pts[i].pv, pts[i].house);
+    maxV = Math.ceil(maxV / 1000) * 1000;
+
+    function xOf(t) { return padL + (t / 86400000) * innerW; }
+    function yOf(val) { return padT + innerH - clamp(val / maxV, 0, 1) * innerH; }
+
+    var gridLines = "", labels = "";
+    for (var gv = 0; gv <= maxV; gv += maxV / 2) {
+      gridLines += '<line x1="' + padL + '" y1="' + yOf(gv).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yOf(gv).toFixed(1) + '" stroke="#1b2537" stroke-dasharray="3 4" />';
+      labels += '<text x="' + (padL - 5) + '" y="' + (yOf(gv) + 3.5).toFixed(1) + '" fill="#475569" font-size="9" text-anchor="end">' + de(gv / 1000, 0) + '</text>';
+    }
+    for (var hh = 0; hh <= 24; hh += 6) {
+      var xt = padL + (hh / 24) * innerW;
+      labels += '<text x="' + xt.toFixed(1) + '" y="' + (H - 4) + '" fill="#475569" font-size="9" text-anchor="middle">' + ("0" + hh).slice(-2) + '</text>';
+    }
+
+    function linePath(key) {
+      if (pts.length < 2) return "";
+      var d = "";
+      for (var j = 0; j < pts.length; j++) d += (j === 0 ? "M" : "L") + xOf(pts[j].t - dayStart()).toFixed(1) + "," + yOf(pts[j][key]).toFixed(1);
+      return d;
+    }
+    function areaPath(key) {
+      var d = linePath(key);
+      if (!d) return "";
+      return d + "L" + xOf(pts[pts.length - 1].t - dayStart()).toFixed(1) + "," + yOf(0).toFixed(1) +
+        "L" + xOf(pts[0].t - dayStart()).toFixed(1) + "," + yOf(0).toFixed(1) + "Z";
+    }
+
+    var nowX = xOf(Date.now() - dayStart());
+    var svg = '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' +
+      '<defs><linearGradient id="gA" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#fbbf24" stop-opacity=".45"/><stop offset="100%" stop-color="#fbbf24" stop-opacity=".04"/>' +
+      '</linearGradient><linearGradient id="gB" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#a78bfa" stop-opacity=".3"/><stop offset="100%" stop-color="#a78bfa" stop-opacity=".03"/>' +
+      "</linearGradient></defs>" +
+      gridLines + labels;
+
+    if (pts.length > 1) {
+      svg += '<path d="' + areaPath("pv") + '" fill="url(#gA)"/>' +
+        '<path d="' + areaPath("house") + '" fill="url(#gB)"/>' +
+        '<path d="' + linePath("pv") + '" fill="none" stroke="#fbbf24" stroke-width="2" vector-effect="non-scaling-stroke"/>' +
+        '<path d="' + linePath("house") + '" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>';
+    } else {
+      svg += '<text x="' + (W / 2) + '" y="' + (H / 2) + '" fill="#475569" font-size="11" text-anchor="middle">Noch keine Verlaufsdaten</text>';
+    }
+    if (state.cfg.demo && nowX > padL) {
+      svg += '<line x1="' + nowX.toFixed(1) + '" y1="' + padT + '" x2="' + nowX.toFixed(1) + '" y2="' + (padT + innerH) + '" stroke="#334155" stroke-dasharray="2 3"/>';
+    }
+    svg += "</svg>";
+    if (host.innerHTML !== svg) host.innerHTML = svg;
+  }
+
+  function dayStart() {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+
+  function renderChips(v) {
+    var host = $("chips");
+    if (!host) return;
+    var defs = [
+      { key: "goodwe", name: "GoodWe" },
+      { key: "shelly", name: "Shelly" },
+      { key: "anker", name: "Anker" }
+    ];
+    var html = v.stale ? '<span class="chip stale"><span class="dot"></span><b>Bridge</b> letzte Werte</span>' : "";
+    for (var i = 0; i < defs.length; i++) {
+      var d = defs[i], s = v.sources ? v.sources[d.key] : null;
+      var cls = "chip", txt = "–";
+      if (!v.sources) {
+        cls += v.demo ? " ok" : "";
+        txt = v.demo ? "Demo" : "unbekannt";
+      } else if (s && s.ok) {
+        cls += " ok";
+        txt = s.age !== undefined && s.age !== null ? s.age + " s" : "ok";
+      } else if (s) {
+        cls += " off";
+        txt = "Fehler";
+      } else {
+        cls += " stale";
+        txt = "–";
+      }
+      html += '<span class="' + cls + '"><span class="dot"></span><b>' + d.name + '</b> ' + txt + '</span>';
+    }
+    if (host.innerHTML !== html) host.innerHTML = html;
+  }
+
+  function render(v) {
+    renderTop(v);
+    renderFlow(v);
+    renderBattery(v);
+    renderPhases(v);
+    renderChart(v);
+    renderChips(v);
+  }
+
+  function renderEmpty() {
+    var placeholder = normalize({});
+    placeholder.soc = null;
+    render(placeholder);
+  }
+
+  function pushHist(v) {
+    if (state.cfg.demo) return;
+    var now = Date.now();
+    var last = state.hist[state.hist.length - 1];
+    if (last && now - last.t < 55000) return;
+    state.hist.push({ t: now, pv: v.pv, house: v.house });
+    var cutoff = dayStart();
+    while (state.hist.length && state.hist[0].t < cutoff) state.hist.shift();
+    if (state.hist.length > 400) state.hist.shift();
+    try { localStorage.setItem(LS_PREFIX + "hist_" + new Date(cutoff).toISOString().slice(0, 10), JSON.stringify(state.hist)); } catch (e) {}
+  }
+
+  function loadHist() {
+    if (state.cfg.demo) return;
+    try {
+      var raw = localStorage.getItem(LS_PREFIX + "hist_" + new Date(dayStart()).toISOString().slice(0, 10));
+      var arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) state.hist = arr.filter(function (p) { return p && isFinite(p.t) && isFinite(p.pv); });
+    } catch (e) { state.hist = []; }
+  }
+
+  function tickDemo() {
+    var raw = demoSnapshot(Date.now());
+    state.data = normalize(raw);
+    render(state.data);
+  }
+
+  function tickLive() {
+    var now = Date.now();
+    if (state.busy || !state.cfg.url || now - state.lastFetch < state.cfg.poll * 1000) return;
+    state.busy = true;
+    state.lastFetch = now;
+
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
+
+    fetch(state.cfg.url, { cache: "no-store", signal: controller ? controller.signal : undefined })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (json) {
+        state.fails = 0;
+        state.lastOk = Date.now();
+        state.data = normalize(json);
+        render(state.data);
+        pushHist(state.data);
+      })
+      .catch(function () {
+        state.fails++;
+        var v = state.data;
+        if (v) {
+          v.stale = true;
+          render(v);
+        } else {
+          renderEmpty();
+        }
+        var chips = $("chips");
+        if (chips && !state.data) chips.innerHTML = '<span class="chip off"><span class="dot"></span><b>Bridge</b> nicht erreichbar</span>';
+      })
+      .then(function () {
+        if (timer) clearTimeout(timer);
+        state.busy = false;
+      });
+  }
+
+  function updateClock() {
+    var d = new Date();
+    var hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
+    var t = hh + ":" + mm;
+    setText("clock", t);
+    setText("dimClock", t);
+    var dateTxt = d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+    setText("date", dateTxt);
+  }
+
+  function tick() {
+    updateClock();
+    if (state.cfg.demo) tickDemo();
+    else tickLive();
+    checkDim();
+  }
+
+  var dimTimer = null;
+  function checkDim() {
+    if (!state.cfg.dim) {
+      if (state.dimmed) setDim(false);
+      return;
+    }
+    if (state.dimmed) return;
+    if (Date.now() - state.lastTouch > 180000) setDim(true);
+  }
+  function setDim(on) {
+    state.dimmed = on;
+    var el = $("dim");
+    if (!el) return;
+    if (on) el.classList.add("on");
+    else el.classList.remove("on");
+  }
+  function poke() {
+    state.lastTouch = Date.now();
+    if (state.dimmed) setDim(false);
+  }
+
+  var wakeLock = null;
+  function keepAwake() {
+    try {
+      if (navigator.wakeLock && !wakeLock) {
+        navigator.wakeLock.request("screen").then(function (l) {
+          wakeLock = l;
+          l.addEventListener("release", function () { wakeLock = null; });
+        }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function openSettings() {
+    $("swDemo").checked = state.cfg.demo;
+    $("inUrl").value = state.cfg.url;
+    $("inPoll").value = String(state.cfg.poll);
+    $("swDim").checked = state.cfg.dim;
+    $("urlMsg").textContent = "";
+    $("urlMsg").className = "msg";
+    $("cfgDlg").showModal();
+  }
+
+  function saveSettings() {
+    state.cfg.demo = $("swDemo").checked;
+    state.cfg.url = $("inUrl").value.trim();
+    state.cfg.poll = parseInt($("inPoll").value, 10) || 5;
+    state.cfg.dim = $("swDim").checked;
+    lsSet("demo", state.cfg.demo ? "1" : "0");
+    lsSet("url", state.cfg.url);
+    lsSet("poll", String(state.cfg.poll));
+    lsSet("dim", state.cfg.dim ? "1" : "0");
+    $("cfgDlg").close();
+    state.lastFetch = 0;
+    state.fails = 0;
+    loadHist();
+    tick();
+  }
+
+  function testConnection() {
+    var msg = $("urlMsg");
+    var url = $("inUrl").value.trim();
+    if (!url) {
+      msg.textContent = "Keine URL eingetragen.";
+      msg.className = "msg err";
+      return;
+    }
+    if (location.protocol === "https:" && url.indexOf("http://") === 0) {
+      msg.textContent = "Diese Seite läuft über HTTPS und darf keine HTTP-Bridge im LAN abfragen (Mixed Content). Öffne das Dashboard direkt über die LAN-Adresse der Bridge.";
+      msg.className = "msg err";
+      return;
+    }
+    msg.textContent = "Prüfe …";
+    msg.className = "msg";
+    fetch(url, { cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (j) {
+        var v = normalize(j);
+        msg.textContent = "OK · PV " + fmtW(v.pv) + " · Netz " + fmtSigned(v.grid) + " · Haus " + fmtW(v.house);
+        msg.className = "msg ok";
+      })
+      .catch(function (e) {
+        msg.textContent = "Fehler: " + (e && e.message ? e.message : "nicht erreichbar");
+        msg.className = "msg err";
+      });
+  }
+
+  function boot() {
+    updateClock();
+
+    ["pointerdown", "touchstart", "mousemove", "keydown"].forEach(function (ev) {
+      document.addEventListener(ev, poke, { passive: true });
+    });
+
+    $("btnCfg").addEventListener("click", function () { poke(); openSettings(); });
+    $("btnCancel").addEventListener("click", function () { $("cfgDlg").close(); });
+    $("btnSave").addEventListener("click", saveSettings);
+    $("btnTest").addEventListener("click", testConnection);
+    $("btnFull").addEventListener("click", function () {
+      poke();
+      try {
+        if (!document.fullscreenElement) {
+          if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+        } else if (document.exitFullscreen) {
+          document.exitFullscreen();
+        }
+      } catch (e) {}
+    });
+    $("cfgDlg").addEventListener("cancel", function (e) { e.preventDefault(); $("cfgDlg").close(); });
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") { keepAwake(); state.lastFetch = 0; }
+    });
+    document.addEventListener("pointerdown", keepAwake, { once: true });
+
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+
+    loadHist();
+    tick();
+    setTimeout(function () { if (!state.cfg.demo) tick(); }, 1200);
+    setInterval(tick, 1000);
+  }
+
+  window.SolarHub = { state: state, normalize: normalize, demo: demoSnapshot, render: render };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
