@@ -272,7 +272,7 @@
           <div></div><div></div>
           <div class="node" id="nPv">
             <span class="n-i c-pv">☀️</span>
-            <span class="n-t">PV GoodWe</span>
+            <span class="n-t" id="tPv">PV GoodWe</span>
             <span class="n-v c-pv" id="vPv">–</span>
             <span class="n-s" id="sPv">–</span>
           </div>
@@ -366,6 +366,7 @@
     <label for="inUrl">Bridge-URL</label>
     <input type="url" id="inUrl" placeholder="http://192.168.1.50:8080/api/solar" />
     <div class="msg" id="urlMsg"></div>
+    <div class="msg" id="urlWarn"></div>
   </div>
   <div class="fld">
     <label for="inPoll">Abfrageintervall</label>
@@ -667,6 +668,7 @@
 
   function renderFlow(v) {
     setText("vPv", fmtW(v.pv));
+    setText("tPv", v.pvAnker > 0 ? "PV GoodWe + Anker" : "PV GoodWe");
     setText("sPv", v.pvAnker > 0 ? "GoodWe + Anker" : "Dachanlage");
     setLink("lnkPv", v.pv > 60, false, v.pv > 60 ? fmtW(v.pv) : "–");
 
@@ -991,6 +993,14 @@
     $("swDim").checked = state.cfg.dim;
     $("urlMsg").textContent = "";
     $("urlMsg").className = "msg";
+    var warn = $("urlWarn");
+    if (location.protocol === "https:") {
+      warn.textContent = "Diese Seite läuft über HTTPS – eine HTTP-Bridge im LAN ist von hier aus blockiert. Für Live-Werte die Bridge-Adresse direkt im Browser öffnen.";
+      warn.className = "msg err";
+    } else {
+      warn.textContent = "";
+      warn.className = "msg";
+    }
     $("cfgDlg").showModal();
   }
 
