@@ -66,11 +66,20 @@ public class MainActivity extends Activity {
         gear.setTextColor(Color.parseColor("#94A3B8"));
         gear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         gear.setGravity(Gravity.CENTER);
-        gear.setAlpha(0.3f);
-        gear.setOnClickListener(new View.OnClickListener() {
+        gear.setAlpha(BuildConfig.LOCK_SETTINGS ? 0f : 0.3f);
+        if (!BuildConfig.LOCK_SETTINGS) {
+            gear.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showUrlDialog();
+                }
+            });
+        }
+        gear.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
-            public void onClick(View v) {
+            public boolean onLongClick(View v) {
                 showUrlDialog();
+                return true;
             }
         });
 

@@ -56,14 +56,25 @@ Was die App tut:
 - Zahnrad oben rechts (blass) öffnet die Adresseingabe, gespeichert in `SharedPreferences`
 - Zurück-Taste navigiert im Verlauf, zweimal drücken beendet die App
 
-Startadresse setzen:
+Startadresse fest einbacken – ohne Code anzufassen:
+
+1. Repo → **Actions** → Workflow **APK** → *Run workflow*
+2. `startUrl` ausfüllen, z. B. `http://192.168.1.50:8080/`
+3. optional `lockSettings` = true, dann ist das Zahnrad unsichtbar (Langdruck oben rechts öffnet die Adresseingabe weiterhin)
+4. Starten, Artefakt herunterladen
+
+Dauerhaft statt pro Build: Repo → **Settings → Secrets and variables → Actions → Variables** → `SOLARHUB_START_URL` (und optional `SOLARHUB_LOCK_SETTINGS=true`) anlegen. Diese Werte gelten dann auch für Release-Builds, Inputs am Workflow haben Vorrang.
+
+Lokal identisch:
 
 ```bash
 cd android
-gradle assembleDebug -PsolarhubUrl=http://192.168.1.50:8080/
+gradle assembleDebug -PsolarhubUrl=http://192.168.1.50:8080/ -PsolarhubLockSettings=true
 ```
 
-Ohne Property gilt der Default aus `android/app/build.gradle.kts` (`http://192.168.1.50:8080/`), änderbar in der Adresseingabe der App.
+Ohne Property gilt der Default aus `android/app/build.gradle.kts` (`http://192.168.1.50:8080/`), jederzeit änderbar in der Adresseingabe der App.
+
+**Bewusst nicht eingebaut:** Zugangsdaten. Das APK ist ein ZIP und damit auspackbar; SEMS-Passwort oder Shelly-Zugang darin wären in einem öffentlichen Release für jeden lesbar. Die Logins gehören in `config.json` auf dem Bridge-Rechner, die App braucht nur dessen Adresse.
 
 Ehrliche Grenzen:
 

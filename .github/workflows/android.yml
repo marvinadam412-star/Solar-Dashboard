@@ -7,6 +7,17 @@ on:
       - "android/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+    inputs:
+      startUrl:
+        description: "Startadresse der App, z. B. http://192.168.1.50:8080/ (leer = Repo-Variable oder Default)"
+        required: false
+        default: ""
+        type: string
+      lockSettings:
+        description: "Zahnrad dauerhaft verstecken (Adresse nur noch per Langdruck)"
+        required: false
+        default: false
+        type: boolean
   release:
     types: [published]
 
@@ -44,7 +55,16 @@ jobs:
 
       - name: APK bauen
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        env:
+          SOLARHUB_START_URL: ${{ inputs.startUrl || vars.SOLARHUB_START_URL }}
+          SOLARHUB_LOCK: ${{ inputs.lockSettings || vars.SOLARHUB_LOCK_SETTINGS }}
+        run: |
+          set -euo pipefail
+          echo "Startadresse: ${SOLARHUB_START_URL:-Standard aus build.gradle.kts}"
+          echo "Einstellungen gesperrt: ${SOLARHUB_LOCK:-false}"
+          gradle assembleDebug --no-daemon --stacktrace \
+            -PsolarhubUrl="$SOLARHUB_START_URL" \
+            -PsolarhubLockSettings="$SOLARHUB_LOCK"
 
       - uses: actions/upload-artifact@v4
         with:
