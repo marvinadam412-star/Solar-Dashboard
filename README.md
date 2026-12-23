@@ -134,6 +134,20 @@ Ablauf: `POST /auth/cross-login` mit `account` und `pwd`, wobei das Portal das P
 
 Die **Plant-ID** steht in der Adresse der Anlagen-Detailseite als Base64-Parameter. Dekodiert ergibt er unter anderem `stationId` – genau die UUID gehört in `plantId`.
 
+### Login vorab prüfen (ohne Dashboard, ohne config.json)
+
+`sems-check.mjs` prüft ausschließlich die Anmeldung – direkt im Terminal:
+
+```bash
+node sems-check.mjs
+```
+
+E-Mail und Passwort werden abgefragt, das Passwort ohne Anzeige. Das Skript sagt, ob der Login durchgeht, listet alle Anlagen mit Plant-ID und alle Zahlenfelder (daraus wird später die PV-Kachel gespeist) und gibt den fertigen `config.json`-Block aus. Es speichert nichts und spricht nur mit GoodWe.
+
+- andere Region: `--region cn|au|hk|us`
+- anderer Host: `--base https://…`
+- ohne Rückfragen: `--email … --password …` bzw. `SEMS_PASSWORD`
+
 Feldnamen sind über `map` überschreibbar, falls GoodWe die Antwort umbenennt:
 
 ```json
