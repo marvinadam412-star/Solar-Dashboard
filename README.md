@@ -97,7 +97,41 @@ Die Bridge erkennt das Gerät selbst:
 
 Wichtig auf dem Gerät: feste IP bzw. DHCP-Reservierung. Zählerstände werden von Wh nach kWh umgerechnet.
 
-### GoodWe über SEMS (Cloud, inoffiziell)
+### GoodWe über SEMS+ (Cloud, inoffiziell)
+
+SEMS+ ist das neuere Portal unter `semsplus.goodwe.com`. Es ist regional getrennt – die Region steht in der `config.js` des Portals, der API-Host ist eine eigene Subdomain:
+
+| Region | API-Host |
+| --- | --- |
+| eu | `https://eu-semsplus.goodwe.com` |
+| cn | `https://cn-semsplus.goodwe.com` |
+| au | `https://au-semsplus.goodwe.com` |
+| hk | `https://hk-semsplus.goodwe.com` |
+| us | `https://us-semsplus.goodwe.com` |
+
+```json
+"goodwe": {
+  "mode": "semsplus",
+  "base": "https://eu-semsplus.goodwe.com",
+  "account": "deine@mail.de",
+  "password": "…",
+  "plantId": "8f3c1e2a-…"
+}
+```
+
+Ablauf: `POST /auth/cross-login` mit `account` und `pwd`, wobei das Portal das Passwort nur mit `Base64(UTF-8)` maskiert – nicht wirklich verschlüsselt. Die Antwort liefert `token` und `uid`; damit wird `POST /stations/simple-query` abgefragt und die Anlage über die `plantId` herausgesucht.
+
+Die **Plant-ID** steht in der Adresse der Anlagen-Detailseite als Base64-Parameter. Dekodiert ergibt er unter anderem `stationId` – genau die UUID gehört in `plantId`.
+
+Feldnamen sind über `map` überschreibbar, falls GoodWe die Antwort umbenennt:
+
+```json
+"map": { "pv": ["power", "currentPower", "pac"], "day": ["todayEnergy"], "total": ["totalEnergy"], "soc": ["batterySoc"] }
+```
+
+### GoodWe über das klassische SEMS (Fallback)
+
+Ältere Konten liegen auf `www.semsportal.com`. Dafür gibt es den zweiten Modus:
 
 ```json
 "goodwe": {
@@ -111,9 +145,7 @@ Wichtig auf dem Gerät: feste IP bzw. DHCP-Reservierung. Zählerstände werden v
 
 Ablauf: `Common/CrossLogin` liefert Token, danach `GetMonitorDetailByPowerstationId` für die Anlage. Gelesen werden `in_pac` (PV-Leistung), `e_day`, `e_total`, optional Batteriefelder.
 
-Diese SEMS-Endpunkte sind nicht offiziell dokumentiert und können sich ändern. Wenn GoodWe etwas umstellt, landet der Fehler im Feld `sources.goodwe.error` – das Dashboard zeigt die Quelle dann als Fehler an und behält den letzten Wert. Regionale Hosts (`eu.semsportal.com` o. ä.) lassen sich über `base` setzen.
-
-`"mode": "modbus"` ist als Platzhalter vorhanden, aber nicht implementiert (lokales Auslesen des Wechselrichters wäre der robustere Weg, falls SEMS dauerhaft zickt).
+Beide Wege sind nicht offiziell dokumentiert und können sich ändern. Wenn GoodWe etwas umstellt, landet die Ursache im Feld `sources.goodwe.error` – inklusive der Antwort, die der Server tatsächlich geschickt hat, aber ohne Token oder Passwort im Klartext.
 
 ### Anker Solix
 

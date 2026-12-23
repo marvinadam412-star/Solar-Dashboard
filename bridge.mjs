@@ -62,7 +62,10 @@ async function httpJson(url, options = {}, timeoutMs = 5000) {
     headers: { Accept: "application/json", ...(options.headers || {}) },
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText} für ${url}`);
+  if (!res.ok) {
+    const detail = text.replace(/\s+/g, " ").slice(0, 200);
+    throw new Error(`HTTP ${res.status} für ${url}: ${detail}`);
+  }
   try {
     return JSON.parse(text);
   } catch {
@@ -191,6 +194,118 @@ async function readGoodweSems(cfg) {
   };
 }
 
+function encodePwd(value) {
+  return Buffer.from(String(value ?? ""), "utf8").toString("base64");
+}
+
+function redact(obj, depth = 0) {
+  if (depth > 3 || obj === null || typeof obj !== "object") return obj;
+  if (Array.isArray(obj)) return obj.slice(0, 3).map((v) => redact(v, depth + 1));
+  const out = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (/token|uid|session|secret|pwd|password|auth/i.test(key)) {
+      out[key] = "***";
+    } else if (value !== null && typeof value === "object") {
+      out[key] = redact(value, depth + 1);
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function findStation(node, plantId, depth = 0) {
+  if (depth > 6 || node === null || typeof node !== "object") return null;
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const hit = findStation(item, plantId, depth + 1);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  const id = node.stationId ?? node.station_id ?? node.id ?? node.sid;
+  if (plantId && id && String(id).toLowerCase() === String(plantId).toLowerCase()) return node;
+  for (const value of Object.values(node)) {
+    if (value !== null && typeof value === "object") {
+      const hit = findStation(value, plantId, depth + 1);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+function firstList(node, depth = 0) {
+  if (depth > 5 || node === null || typeof node !== "object") return null;
+  for (const key of ["list", "records", "rows", "items", "data", "stations"]) {
+    if (Array.isArray(node[key]) && node[key].length && typeof node[key][0] === "object") return node[key][0];
+  }
+  for (const value of Object.values(node)) {
+    if (value !== null && typeof value === "object") {
+      const hit = firstList(value, depth + 1);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+async function readGoodweSemsPlus(cfg) {
+  const base = String(cfg.base || "https://eu-semsplus.goodwe.com").replace(/\/+$/, "");
+  const loginPath = cfg.loginPath || "/auth/cross-login";
+  const queryPath = cfg.queryPath || "/stations/simple-query";
+  const timeout = cfg.timeoutMs || 12000;
+
+  const loginBody = {
+    account: cfg.account,
+    pwd: encodePwd(cfg.password),
+    rememberMe: true,
+    ...(cfg.loginBody || {}),
+  };
+
+  const login = await httpJson(
+    base + loginPath,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(loginBody) },
+    timeout
+  );
+  const payload = login && login.data ? login.data : login;
+  const token = payload && (payload.token || payload.accessToken || payload.access_token);
+  const uid = payload && (payload.uid || payload.userId || payload.user_id);
+  if (!token) {
+    throw new Error("SEMS+ Login ohne Token. Antwort: " + JSON.stringify(redact(login)).slice(0, 400));
+  }
+
+  const headers = { "Content-Type": "application/json", token, ...(uid ? { uid } : {}), ...(cfg.headers || {}) };
+  let list;
+  try {
+    list = await httpJson(
+      base + queryPath,
+      { method: "POST", headers, body: JSON.stringify({ pageIndex: 1, pageSize: 50, ...(cfg.queryBody || {}) }) },
+      timeout
+    );
+  } catch (postError) {
+    list = await httpJson(base + queryPath, { method: "GET", headers }, timeout);
+  }
+
+  const station = findStation(list, cfg.plantId) || firstList(list);
+  if (!station) {
+    throw new Error("SEMS+ Antwort ohne Anlage. Antwort: " + JSON.stringify(redact(list)).slice(0, 400));
+  }
+
+  const map = { pv: ["power", "currentPower", "pac", "pvPower", "pv_power"], day: ["todayEnergy", "dayEnergy", "e_day", "energyToday"], total: ["totalEnergy", "e_total", "energyTotal"], soc: ["batterySoc", "soc", "battery_soc"], ...(cfg.map || {}) };
+  const out = {};
+  for (const [key, paths] of Object.entries(map)) {
+    const found = pickNumber(station, Array.isArray(paths) ? paths : [paths]);
+    if (found !== undefined) out[key] = found;
+  }
+
+  if (out.pv === undefined) {
+    throw new Error(
+      "SEMS+ Anlage gefunden, aber keine Leistung gemappt. Felder: " +
+        JSON.stringify(redact(station)).slice(0, 500)
+    );
+  }
+  return out;
+}
+
 async function readGoodweModbus() {
   throw new Error("modbus-Modus ist noch nicht implementiert – nutze goodwe.mode = \"sems\"");
 }
@@ -198,6 +313,7 @@ async function readGoodweModbus() {
 async function readGoodwe(cfg) {
   const mode = (cfg && cfg.mode) || "sems";
   if (mode === "sems") return readGoodweSems(cfg);
+  if (mode === "semsplus") return readGoodweSemsPlus(cfg);
   if (mode === "modbus") return readGoodweModbus(cfg);
   if (mode === "custom") return readCustom(cfg);
   throw new Error(`unbekannter goodwe.mode: ${mode}`);
@@ -279,7 +395,7 @@ async function snapshot(force) {
     demo: false,
     goodwe: { pv: Math.round(pvGoodwe), day: goodwe.value?.day, total: goodwe.value?.total },
     anker: {
-      soc: anker.value?.soc ?? goodwe.value?.batterySoc,
+      soc: anker.value?.soc ?? goodwe.value?.batterySoc ?? goodwe.value?.soc,
       power: Math.round(battW),
       pv: Math.round(pvAnker),
       capacityWh: anker.value?.capacityWh ?? 5120,
@@ -297,7 +413,11 @@ async function snapshot(force) {
   };
 
   const anySource = Object.values(sources).some((s) => s.ok);
-  if (!anySource) throw new Error("keine Datenquelle erreichbar");
+  if (!anySource) {
+    const failure = new Error("keine Datenquelle erreichbar");
+    failure.sources = sources;
+    throw failure;
+  }
   return body;
 }
 
@@ -380,8 +500,9 @@ const server = http.createServer(async (req, res) => {
       const force = url.searchParams.get("force") === "1";
       sendJson(res, 200, await snapshot(force));
     } catch (err) {
-      const sources = {};
+      const sources = err.sources || {};
       for (const name of ["shelly", "goodwe", "anker"]) {
+        if (sources[name]) continue;
         const entry = cache.get(name);
         sources[name] = {
           ok: false,

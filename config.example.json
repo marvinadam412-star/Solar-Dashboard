@@ -7,14 +7,14 @@
     "timeoutMs": 4000
   },
   "goodwe": {
-    "mode": "sems",
-    "base": "https://www.semsportal.com",
+    "mode": "semsplus",
+    "base": "https://eu-semsplus.goodwe.com",
     "account": "deine-sems-mail@example.com",
     "password": "dein-sems-passwort",
     "plantId": "00000000-0000-0000-0000-000000000000",
-    "loginPath": "/api/v2/Common/CrossLogin",
-    "detailPath": "/api/v2/PowerStation/GetMonitorDetailByPowerstationId",
-    "timeoutMs": 10000
+    "loginPath": "/auth/cross-login",
+    "queryPath": "/stations/simple-query",
+    "timeoutMs": 12000
   },
   "anker": {
     "url": "http://127.0.0.1:8787/solix",
